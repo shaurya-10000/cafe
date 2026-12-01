@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Printer, Receipt, Star, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Loader2, Printer, Receipt, RotateCcw, Star, X, XCircle } from "lucide-react";
+import { toast } from "sonner";
 
+import { cancelPendingOrder } from "@/app/admin/actions";
 import { useSupabaseClient } from "@/utils/supabase/client";
 
 import { formatMoney } from "../lib/format";
@@ -13,17 +16,30 @@ import {
 } from "../styles";
 import type { OrderRow } from "../types";
 
+const CART_STORAGE_KEY = "cafe-cart";
+
 interface OrderTotalProps {
   order: OrderRow;
   currency: string;
   onRate: (orderId: string) => void;
 }
 
-/** Order value plus its action: Rate (completed) and printable itemized Receipt modal. */
+interface StoredCartItem {
+  id: string;
+  name: string;
+  price: string;
+  numeric_price: number;
+  quantity: number;
+}
+
+/** Order value plus actions: Rate, Cancel (unpaid pending), Reorder, and printable Receipt. */
 export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
+  const router = useRouter();
   const supabase = useSupabaseClient();
   const [showDetails, setShowDetails] = useState(false);
   const [itemNames, setItemNames] = useState<Record<string, string>>({});
+  const [cancelling, setCancelling] = useState(false);
+  const [reordering, setReordering] = useState(false);
 
   const meta = order as unknown as {
     created_at?: string;
@@ -33,6 +49,12 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
     subtotal_amount?: number | string | null;
     discount_amount?: number | string | null;
   };
+
+  const canCancel =
+    (order.status === "incoming" || order.status === "pending") &&
+    meta.is_paid !== true;
+
+  const canReorder = Boolean(order.items && order.items.length > 0);
 
   useEffect(() => {
     if (!showDetails || !order.items?.length) return;
@@ -59,6 +81,131 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
     };
   }, [order.items, showDetails, supabase]);
 
+  const handleCancelOrder = async () => {
+    if (!canCancel || cancelling) return;
+    if (!window.confirm("Cancel this pending order?")) return;
+
+    setCancelling(true);
+    try {
+      const res = await cancelPendingOrder(order.id);
+      if (!res.success) {
+        toast.error(res.error ?? "Could not cancel order.");
+        return;
+      }
+      if (res.alreadyPaid) {
+        toast.info("This order has already been paid and cannot be cancelled.");
+      } else {
+        toast.success("Order cancelled.");
+      }
+      router.refresh();
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleReorder = async () => {
+    if (!canReorder || reordering || !order.items) return;
+    setReordering(true);
+
+    try {
+      const ids = order.items
+        .map((line) => line.item_id)
+        .filter((id): id is string => Boolean(id));
+
+      if (ids.length === 0) {
+        toast.error("No reorderable items found in this order.");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("catalog_items_public")
+        .select("id, name, price, numeric_price, in_stock")
+        .in("id", ids);
+
+      if (error || !data) {
+        toast.error("Could not load menu items for reorder.");
+        return;
+      }
+
+      const catalogMap = new Map(
+        (
+          data as Array<{
+            id: string;
+            name: string;
+            price: string | null;
+            numeric_price: number;
+            in_stock?: boolean;
+          }>
+        ).map((row) => [row.id, row]),
+      );
+
+      let existingCart: StoredCartItem[] = [];
+      try {
+        const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as unknown;
+          if (Array.isArray(parsed)) {
+            existingCart = parsed as StoredCartItem[];
+          }
+        }
+      } catch {
+        existingCart = [];
+      }
+
+      const nextCart = [...existingCart];
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      for (const line of order.items) {
+        if (!line.item_id) {
+          skippedCount += 1;
+          continue;
+        }
+        const product = catalogMap.get(line.item_id);
+        if (!product || product.in_stock === false) {
+          skippedCount += 1;
+          continue;
+        }
+        const qty = Math.max(1, Number(line.quantity ?? 1));
+        const existingIdx = nextCart.findIndex((c) => c.id === product.id);
+        if (existingIdx >= 0) {
+          nextCart[existingIdx] = {
+            ...nextCart[existingIdx],
+            quantity: nextCart[existingIdx].quantity + qty,
+          };
+        } else {
+          nextCart.push({
+            id: product.id,
+            name: product.name,
+            price:
+              product.price ??
+              formatMoney(product.numeric_price, currency),
+            numeric_price: Number(product.numeric_price),
+            quantity: qty,
+          });
+        }
+        addedCount += qty;
+      }
+
+      if (addedCount === 0) {
+        toast.error("These items are currently unavailable or sold out.");
+        return;
+      }
+
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(nextCart));
+      if (skippedCount > 0) {
+        toast.success(
+          `Added ${addedCount} item(s) to cart (${skippedCount} unavailable skipped).`,
+        );
+      } else {
+        toast.success(`Added ${addedCount} item(s) to your cart.`);
+      }
+      router.push("/");
+    } finally {
+      setReordering(false);
+    }
+  };
+
   return (
     <>
       <div className={TOTAL_ROW_CLASS}>
@@ -69,7 +216,7 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {order.status === "completed" && (
             <button
               type="button"
@@ -78,6 +225,42 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
             >
               <Star size={16} aria-hidden="true" />
               Rate
+            </button>
+          )}
+
+          {canReorder && (
+            <button
+              type="button"
+              disabled={reordering}
+              onClick={() => void handleReorder()}
+              title="Reorder items"
+              aria-label="Reorder items"
+              className="flex items-center gap-2 rounded-2xl border border-cafe-border bg-cafe-fg/5 px-4 py-4 text-[10px] font-black uppercase tracking-widest text-cafe-fg transition-colors hover:bg-cafe-fg/10 disabled:opacity-50"
+            >
+              {reordering ? (
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <RotateCcw size={15} aria-hidden="true" />
+              )}
+              Reorder
+            </button>
+          )}
+
+          {canCancel && (
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => void handleCancelOrder()}
+              title="Cancel pending order"
+              aria-label="Cancel pending order"
+              className="flex items-center gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-4 text-[10px] font-black uppercase tracking-widest text-red-500 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+            >
+              {cancelling ? (
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <XCircle size={15} aria-hidden="true" />
+              )}
+              Cancel
             </button>
           )}
 

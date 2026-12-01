@@ -78,7 +78,7 @@ export const TOTAL_VALUE_CLASS =
 export const RATE_BUTTON_CLASS =
   "flex items-center gap-2 rounded-2xl bg-cafe-accent px-5 py-4 text-[10px] font-black uppercase tracking-widest text-cafe-accent-fg transition-all hover:brightness-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-cafe-accent focus-visible:ring-offset-2";
 export const DETAILS_BUTTON_CLASS =
-  "cursor-not-allowed rounded-2xl border border-cafe-border bg-cafe-fg/5 p-4 text-gray-400 dark:text-gray-600";
+  "cursor-pointer rounded-2xl border border-cafe-border bg-cafe-fg/5 p-4 text-cafe-fg transition-colors hover:bg-cafe-fg/10";
 
 export const ITEMS_ROW_CLASS =
   "flex flex-wrap gap-2 border-t border-cafe-border pt-6";
