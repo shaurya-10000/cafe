@@ -84,9 +84,9 @@
 ## Highlights
 
 - **AI concierge with typed actions.** Gemini streams responses, and each reply can carry at most one action (`ADD_TO_CART`, `PREFILL_RESERVATION`, `UPDATE_ORDER_STATUS`, …). The client validates it, routes it, and asks for confirmation on destructive ones. One chat engine serves customers (30 actions) and admins (12 actions) with different tools, prompts and rate limits. A circuit breaker protects every AI route.
-- **Admin control center.** Orders, Kitchen, Reservations, Inventory, Branches, Analytics and Coupons, with realtime sync, optimistic mutations, confirmation gates for destructive writes, and a one-tap Open / Closed switch for the whole cafe.
+- **Admin control center.** Orders, Kitchen, Reservations, Inventory, Branches, Analytics, Coupons, Audit & Ops, and Announcement Banner, with realtime sync, optimistic mutations, confirmation gates for destructive writes, and a one-tap Open / Closed switch for the whole cafe.
 - **Live kitchen display.** A FIFO queue of active orders with one-tap status progression, an optional new-order chime, and printable thermal-style tickets.
-- **Customer dashboard.** Orders with a live status timeline and printable itemized receipts, capacity-aware booking cancellation, favorites, coupons (admin-defined and game rewards), and a notification center with per-type mute and Web Push.
+- **Customer dashboard.** Orders with a live status timeline, one-click reorder, pending order cancel, and printable itemized receipts, capacity-aware booking cancellation, favorites, coupons (admin-defined and game rewards), and a notification center with per-type mute and Web Push.
 - **Database-enforced pricing and bookings.** Prices, discounts, totals, capacity, stock and booking windows are computed by Postgres triggers. The server never trusts a number the browser typed.
 - **Server-side authorization.** Route protection lives in server layouts (`app/settings`, `app/customer`, `app/admin`). RLS is the second boundary: mutating policies re-check the caller's role in the database.
 - **Stripe checkout with a ledger.** `order_payments` records sessions, payment intents, refunds and disputes. Late payments, amount mismatches and failed refunds are flagged rather than silently accepted.
@@ -97,11 +97,11 @@
 
 | Area | What it does |
 | :--- | :--- |
-| **Storefront** | Menu grid with filters, favorites, live catalog, sold-out states, product modal with reviews, newsletter signup, closed banner |
+| **Storefront** | Menu grid with filters, favorites, live catalog, sold-out states, product modal with reviews, newsletter signup, customizable announcement & closed banners, multi-language translation |
 | **Cart and checkout** | Server-priced totals, coupons, Stripe-hosted payment, in-person payment option |
 | **Bookings** | Location-aware slot prefill, optional service and table selection, capacity-enforced inserts, opening-hours and closure awareness, cancellation |
-| **Customer dashboard** | Orders, receipts, bookings, favorites, coupons, ratings |
-| **Admin dashboard** | Orders, kitchen, reservations, inventory, branches, analytics, coupons, rewards, open/closed switch |
+| **Customer dashboard** | Orders, one-click reorder, pending order cancel, receipts, bookings, favorites, coupons, ratings |
+| **Admin dashboard** | Orders, kitchen, reservations, inventory, branches, analytics, coupons, rewards, audit & ops, announcement banner, global language/currency & open/closed switches |
 | **Notifications** | In-app inbox, per-type mute, Web Push, delivery log |
 | **Auth** | Clerk for identity; Supabase RLS keyed on the Clerk JWT |
 | **Payments** | Stripe Checkout plus a reconciled `order_payments` ledger |
@@ -372,10 +372,8 @@ A four-tab personal console behind a server-side auth gate at `/customer` (`app/
 | **Bookings** | `bookings` filtered by `user_id` | Count of `pending` / `confirmed` |
 | **Favorites** | `favorites` joined to `catalog_items` | Favorites count |
 | **Coupons** | `coupons` + `user_claimed_rewards` | n/a |
-| **Audit & Ops** | `app/admin/components/AuditTab` | Live `ops_health()` checks, failed Stripe events, and filterable `audit_log` feed |
-| **Announcement** | `app/admin/components/AnnouncementTab` | Customizable storefront promo banner (heading, body, background image/color, font size/style, CTA) |
 
-**Orders.** Active, Scheduled and Past views mirror the admin tab. Each order shows a status badge, a four-step progress bar (skipped for terminal states), a currency-formatted total with a **Rate** button for completed orders, a **Receipt** button that opens a printable itemized receipt with line items and discounts, and item chips with live names resolved from `catalog_items_public` in one query. `RateOrderModal` filters out items already reviewed (unique on `user_id, order_id, catalog_item_id`) and submits one row per item in a single insert. The deep link `?rateOrder=<id>` (from the AI's `RATE_ORDER` action and the `review_prompt` notification) is honored only if the order is in the loaded list; stale IDs close the modal instead of opening a bad one.
+**Orders.** Active, Scheduled and Past views mirror the admin tab. Each order shows a status badge, a four-step progress bar (skipped for terminal states), a currency-formatted total with a **Rate** button for completed orders, a **Receipt** button that opens a printable itemized receipt with line items and discounts, a **Reorder** button (verifying live stock before merging into the cart), a **Cancel** button for unpaid incoming/pending orders, and item chips with live names resolved from `catalog_items_public` in one query. `RateOrderModal` filters out items already reviewed (unique on `user_id, order_id, catalog_item_id`) and submits one row per item in a single insert. The deep link `?rateOrder=<id>` (from the AI's `RATE_ORDER` action and the `review_prompt` notification) is honored only if the order is in the loaded list; stale IDs close the modal instead of opening a bad one.
 
 **Bookings.** A three-step progress bar (`pending → confirmed → completed`) with a cancel button on `pending` and `confirmed` bookings only. Bookings can optionally include a service (`catalog_items_public` where `item_type = 'service'`) and a location-scoped table or resource. Manual and AI-driven cancellation converge on one `performCancel`, which checks the current status from a ref rather than a stale snapshot, refreshes through the parent so realtime-disabled deployments still settle, and shows a banner on failure that auto-dismisses after 5 s.
 
@@ -412,14 +410,14 @@ profiles ─┐
           └── user_claimed_rewards ── game_rewards
 catalog_items ── reviews (1:N)
 coupons ── coupon_redemptions
-business_settings (currency, is_open, party-size cap)
+business_settings (currency, default_language, is_open, announcement, party-size cap)
 newsletter_subscribers
 ```
 
 Views exposed to the browser:
 
 - `catalog_items_public`: active items, derived `in_stock`, no Stripe IDs.
-- `business_public_settings`: currency, business name, open/closed state, party-size cap.
+- `business_public_settings`: currency, default language, business name, open/closed state, announcement, party-size cap.
 - `game_rewards_public`: active rewards without the promo code.
 - `admin_catalog_items`: full catalog, gated by `is_admin_v2()`.
 
@@ -525,6 +523,7 @@ npm run typecheck && npm run lint && npm run test:run && npm run build
 │   │   └── components/               # Admin tabs: orders, kitchen, reservations, inventory, …
 │   ├── customer/                     # Customer dashboard (orders, bookings, favorites, coupons)
 │   ├── settings/                     # Profile, appearance, order defaults, language & currency
+│   ├── about/, privacy/, terms/      # Store info and legal pages
 │   ├── sign-in/, sign-up/            # Clerk-hosted auth
 │   ├── success/                      # Order confirmation and receipt, polls `get_order_status`
 │   └── api/
@@ -532,6 +531,8 @@ npm run typecheck && npm run lint && npm run test:run && npm run build
 │       ├── ai/admin-chat/route.ts    # Admin AI (admin-only, streaming)
 │       ├── ai/title/route.ts         # Chat title generation
 │       ├── newsletter/               # Newsletter signup (Zod, rate-limited)
+│       ├── store-defaults/           # Live store open state, currency, language, announcement
+│       ├── translate/                # Server-cached Gemini DOM translation
 │       └── webhooks/                 # Stripe, Clerk, push
 ├── src/components/
 │   ├── Hero/, CatalogGrid/, …
@@ -676,7 +677,6 @@ To report a vulnerability, open a **private** security advisory on the [reposito
 - **Some tests need a live database.** Pricing, capacity and Stripe tests run against a real Supabase project, so they need a disposable one.
 - **AI actions are single-step.** Multi-step requests rely on slot-filling and follow-up turns rather than autonomous tool loops (a deliberate safety choice).
 - **Web Push is best-effort.** Delivery depends on the browser and platform, and failures are logged but not retried indefinitely.
-- **English only.** Copy and AI prompts are not localized.
 
 ## Roadmap
 
