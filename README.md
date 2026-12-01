@@ -272,6 +272,7 @@ The gate is server-side, so a non-admin never sees admin chrome. Authorization u
 | **Analytics** | `app/admin/components/AnalyticsTab` | Revenue trajectory, order count, top and least item, logistics split, time-range selector |
 | **Coupons** | `app/admin/components/CouponsTab` | Create, edit, enable, disable coupons; configure the live game reward |
 | **Audit & Ops** | `app/admin/components/AuditTab` | Live `ops_health()` checks, failed Stripe events, and filterable `audit_log` feed |
+| **Announcement** | `app/admin/components/AnnouncementTab` | Customizable storefront promo banner (heading, body, background image/color, font size/style, CTA) |
 
 The header of `/admin` also carries the **Open / Closed** switch (`business_settings.is_open`). When closed, the storefront shows a banner and checkout, booking and the customer AI all refuse new work.
 
@@ -372,6 +373,7 @@ A four-tab personal console behind a server-side auth gate at `/customer` (`app/
 | **Favorites** | `favorites` joined to `catalog_items` | Favorites count |
 | **Coupons** | `coupons` + `user_claimed_rewards` | n/a |
 | **Audit & Ops** | `app/admin/components/AuditTab` | Live `ops_health()` checks, failed Stripe events, and filterable `audit_log` feed |
+| **Announcement** | `app/admin/components/AnnouncementTab` | Customizable storefront promo banner (heading, body, background image/color, font size/style, CTA) |
 
 **Orders.** Active, Scheduled and Past views mirror the admin tab. Each order shows a status badge, a four-step progress bar (skipped for terminal states), a currency-formatted total with a **Rate** button for completed orders, a **Receipt** button that opens a printable itemized receipt with line items and discounts, and item chips with live names resolved from `catalog_items_public` in one query. `RateOrderModal` filters out items already reviewed (unique on `user_id, order_id, catalog_item_id`) and submits one row per item in a single insert. The deep link `?rateOrder=<id>` (from the AI's `RATE_ORDER` action and the `review_prompt` notification) is honored only if the order is in the loaded list; stale IDs close the modal instead of opening a bad one.
 

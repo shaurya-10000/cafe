@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreClosedBanner } from "@/components/StoreClosedBanner";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 
 import { useAiCartEvents } from "@/app/_home/hooks/useAiCartEvents";
 import React, {
@@ -1092,6 +1093,7 @@ function HomeContent() {
     return (
       <div className="w-full min-h-screen bg-cafe-bg transition-colors duration-300 overflow-x-hidden">
       <StoreClosedBanner />
+      <AnnouncementBanner />
         {null}
         <Hero
           scrollToMenu={scrollToMenu}
@@ -1105,6 +1107,7 @@ function HomeContent() {
   return (
     <div className="w-full min-h-screen bg-cafe-bg transition-colors duration-300 overflow-x-hidden">
       <StoreClosedBanner />
+      <AnnouncementBanner />
       {syncWarning && (
         <div
           role="alert"
@@ -1196,6 +1199,7 @@ function HeroFallback() {
   return (
     <div className="w-full min-h-screen bg-cafe-bg overflow-x-hidden">
       <StoreClosedBanner />
+      <AnnouncementBanner />
       <Hero scrollToMenu={noop} scrollToLocation={noop} onOpenAi={noop} />
     </div>
   );

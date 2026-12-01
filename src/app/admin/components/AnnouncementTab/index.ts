@@ -1,0 +1,1 @@
+export { AnnouncementTab } from "./AnnouncementTab";

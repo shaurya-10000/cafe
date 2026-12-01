@@ -42,6 +42,7 @@ export async function GET() {
           typeof row.default_language === "string"
             ? row.default_language.toLowerCase()
             : "en",
+        announcement: row.announcement ?? null,
       },
       { headers },
     );

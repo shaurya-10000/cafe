@@ -1,3 +1,4 @@
+import { AnnouncementTab } from "@/app/admin/components/AnnouncementTab";
 import { AuditTab } from "@/app/admin/components/AuditTab";
 import { KitchenTab } from "@/app/admin/components/KitchenTab";
 import type { AdminLocation } from "@/app/admin/components/Locationstab";
@@ -100,6 +101,9 @@ export function AdminTabContent({
           onOpenAssistant={onOpenAssistant}
         />
       );
+
+    case "announcement":
+      return <AnnouncementTab />;
 
     case "audit":
       return <AuditTab />;

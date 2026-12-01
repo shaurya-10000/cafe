@@ -12,6 +12,7 @@ import { setOrderStatus } from "@/lib/server/orders/status";
 import { updateStoreOpenState, type SetStoreOpenResult } from "@/lib/server/store/status";
 import { updateStoreCurrencyState, type SetStoreCurrencyResult } from "@/lib/server/store/currency";
 import { updateStoreLanguageState, type SetStoreLanguageResult } from "@/lib/server/store/language";
+import { updateStoreAnnouncementState, type AnnouncementConfig, type SetAnnouncementResult } from "@/lib/server/store/announcement";
 import type {
   ActionOutcome,
   CancelPendingOrderResult,
@@ -59,4 +60,9 @@ export async function setStoreLanguage(
   language: string,
 ): Promise<SetStoreLanguageResult> {
   return updateStoreLanguageState(language);
+}
+export async function setStoreAnnouncement(
+  config: AnnouncementConfig,
+): Promise<SetAnnouncementResult> {
+  return updateStoreAnnouncementState(config);
 }

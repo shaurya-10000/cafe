@@ -3,6 +3,7 @@ import {
   Calendar,
   ChefHat,
   ShieldCheck,
+  Megaphone,
   MapPin,
   Package,
   ShoppingCart,
@@ -43,6 +44,7 @@ export const NAV_ITEMS = [
   { id: "analytics", label: "Analytics", icon: BarChart2 },
   { id: "coupons", label: "Coupons", icon: Tag },
   { id: "audit", label: "Audit & Ops", icon: ShieldCheck },
+  { id: "announcement", label: "Announcement", icon: Megaphone },
 ] as const satisfies ReadonlyArray<{
   id: AdminTab;
   label: string;
@@ -68,6 +70,7 @@ export const ADMIN_SUGGESTED_PROMPTS = [
     icon: Calendar,
   ChefHat,
   ShieldCheck,
+  Megaphone,
     prompt: "What reservations are booked for today?",
   },
   {

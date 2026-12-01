@@ -23,7 +23,8 @@ export type AdminTab =
   | "reservations"
   | "branches"
   | "coupons"
-  | "audit";
+  | "audit"
+  | "announcement";
 
 export type OrderType = "delivery" | "pickup" | "scheduled";
 export type PaymentMethod = "online" | "in_person";
