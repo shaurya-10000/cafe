@@ -2,6 +2,7 @@ import {
   BarChart2,
   Calendar,
   ChefHat,
+  ShieldCheck,
   MapPin,
   Package,
   ShoppingCart,
@@ -41,6 +42,7 @@ export const NAV_ITEMS = [
   { id: "branches", label: "Branches", icon: MapPin },
   { id: "analytics", label: "Analytics", icon: BarChart2 },
   { id: "coupons", label: "Coupons", icon: Tag },
+  { id: "audit", label: "Audit & Ops", icon: ShieldCheck },
 ] as const satisfies ReadonlyArray<{
   id: AdminTab;
   label: string;
@@ -65,6 +67,7 @@ export const ADMIN_SUGGESTED_PROMPTS = [
     label: "Pending reservations",
     icon: Calendar,
   ChefHat,
+  ShieldCheck,
     prompt: "What reservations are booked for today?",
   },
   {
