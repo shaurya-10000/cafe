@@ -68,9 +68,6 @@ export const ADMIN_SUGGESTED_PROMPTS = [
   {
     label: "Pending reservations",
     icon: Calendar,
-  ChefHat,
-  ShieldCheck,
-  Megaphone,
     prompt: "What reservations are booked for today?",
   },
   {
