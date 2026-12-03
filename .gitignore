@@ -43,3 +43,5 @@ next-env.d.ts
 # Vercel
 .vercel/
 .webhook-seal-backup/
+
+.webhook-staff-backup/

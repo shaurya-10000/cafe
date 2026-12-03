@@ -112,6 +112,23 @@ describe.skipIf(!ENABLED)("webhook SQL functions (real database)", () => {
     await admin.from("stripe_events").delete().in("id", stripeEventIds);
   });
 
+  /* ------------------------ Database self-checks -------------------------- */
+
+  describe("database self-checks (the app's own guards)", () => {
+    it("assert_production_ready() reports every check ok", async () => {
+      const { data, error } = await admin.rpc("assert_production_ready");
+      expect(error).toBeNull();
+      const failing = (data as { check_name: string; ok: boolean; detail: string }[]).filter((r) => !r.ok);
+      expect(failing).toEqual([]);
+    });
+
+    it("api_surface_violations() is empty (no unreviewed browser-role exposure)", async () => {
+      const { data, error } = await admin.rpc("api_surface_violations");
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+    });
+  });
+
   /* ---------------------------- Clerk ------------------------------------- */
 
   describe("process_clerk_webhook", () => {

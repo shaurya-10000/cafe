@@ -91,6 +91,7 @@
 - **Server-side authorization.** Route protection lives in server layouts (`app/settings`, `app/customer`, `app/admin`). RLS is the second boundary: mutating policies re-check the caller's role in the database.
 - **Stripe checkout with a ledger.** `order_payments` records sessions, payment intents, refunds and disputes. Late payments, amount mismatches and failed refunds are flagged rather than silently accepted.
 - **Idempotent by design.** `process_stripe_event()` deduplicates events, `claim_game_reward()` is race-safe, and checkout rolls back cleanly when a coupon expires mid-flight.
+- **Webhooks tested like production.** Stripe and Clerk requests are signed for real in tests, so forged, tampered, replayed and stale payloads are proven to be rejected. A property-based suite proves Clerk events converge on the same state under any ordering, duplication or concurrency, against a real Postgres. CI runs it on a local Supabase stack.
 - **End-to-end validation.** Zod schemas validate every AI action and server action input, and the action schema is asserted at compile time to match the `ActionPayload` union.
 - **Accessibility.** Interactive components have a named control, a visible focus ring, and a `prefers-reduced-motion` path.
 - **Operational checks in SQL.** `assert_production_ready()`, `ops_health()` and `api_surface_violations()` verify RLS, cron jobs, Stripe reconciliation and API drift.
@@ -172,6 +173,7 @@ flowchart TD
 | Past bookings are rejected | `set_booking_timestamp()` rejects past timestamps and re-reads the location timezone |
 | Orders and bookings stop when closed | `business_settings.is_open` is enforced at checkout, booking and in the customer AI |
 | Stripe events apply once | `stripe_events.id` is a primary key; `apply_stripe_event()` is idempotent per event |
+| Clerk events converge | `process_clerk_webhook()` serializes events per user with an advisory lock and keeps the event with the greatest `(timestamp, event_id)`, so late, duplicated or concurrent deliveries end in the same state |
 | Refunds reconcile | `order_payments` tracks `amount_refunded`, `refund_due`, and failed refund IDs |
 | Admin actions require admin | Every admin server action calls `assertIsAdmin()` or `resolveAdminContext()` before touching the DB |
 | Concurrent confirms don't overwrite | `eq("status", currentStatus)` compare-and-swap in `updateBookingStatus()` |
@@ -190,6 +192,7 @@ flowchart TD
 | **Browser uploads to Storage, server writes the row** | No byte proxying; bucket-level RLS is enough for files, and Zod plus `revalidatePath()` still guard the row | Two-step flow; an orphaned file is possible if the row write fails |
 | **Compare-and-swap on status updates** | Detects concurrent admin edits without locks or version columns | A losing writer must refresh and retry |
 | **Single idempotent `sql.sql` install** | A fresh project reproduces the full schema in one transaction and ends by asserting readiness | A large file; migrating existing production data needs separate handling |
+| **Per-user advisory lock in the Clerk webhook** | `FOR UPDATE` locks nothing while a user has no sync row yet, so two concurrent first events could let the older one win (found by the convergence tests) | Events for one user are serialized; different users never block each other |
 
 ---
 
@@ -502,6 +505,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm run typecheck` | Strict type check (`tsc --noEmit`) |
 | `npm test` | Vitest (watch) |
 | `npm run test:run` | Vitest (CI) |
+| `npm run test:integration` | Database and convergence suites (skipped unless `SUPABASE_TEST_URL` is set) |
 
 Pre-flight before any PR or deploy:
 
@@ -549,8 +553,11 @@ npm run typecheck && npm run lint && npm run test:run && npm run build
 │   ├── supabase/{client,server}.ts   # Clerk-bound Supabase clients
 │   └── providers/                    # AppContext, ThemeProvider
 ├── src/types/                        # Shared client-side types
+├── src/test/webhooks/                # Database + property-based convergence suites (opt-in)
 ├── docs/assets/                      # README screenshots, GIFs, video thumbnail
 ├── sql.sql                           # Single-file, idempotent schema + seed
+├── sql-patches/                      # Numbered migrations for databases already running sql.sql
+├── .github/workflows/                # ci.yml (build, lint, test) and webhooks.yml (coverage gate + DB job)
 └── proxy.ts                          # Clerk middleware, security headers, CSP
 ```
 
@@ -576,7 +583,27 @@ Coverage focus:
 - Reservation compare-and-swap behavior
 
 > [!WARNING]
-> Some tests touch a real Supabase project. Use a disposable project or a separate database, never production.
+> The database suites (`*.integration.test.ts`) skip themselves unless `SUPABASE_TEST_URL` and `SUPABASE_TEST_SERVICE_ROLE_KEY` are set. Point them at a disposable project or the local Supabase stack, never production. They refuse to run when the URL equals `NEXT_PUBLIC_SUPABASE_URL`.
+
+### Webhook tests
+
+Webhooks are public endpoints that write with the service role, so the Stripe, Clerk and push routes have their own suites.
+
+| Suite | What it proves | Needs a database |
+| :--- | :--- | :---: |
+| `src/app/api/webhooks/*/route.test.ts` | Requests are signed for real (Stripe's and Svix's own signing). Forged, tampered, re-formatted, stale and replayed payloads are rejected. Every outcome maps to the right retry semantics (5xx retries, 2xx stops) and error bodies leak no internals | No |
+| `src/test/webhooks/webhooks.db.integration.test.ts` | The SQL behind the webhooks: duplicate and out-of-order events, role preservation, PII scrubbing on delete, `anon` lockdown, and the app's own `assert_production_ready()` and `api_surface_violations()` | Yes |
+| `src/test/webhooks/webhooks.convergence.integration.test.ts` | Property-based (fast-check): for any set of Clerk events, in any order, with duplicates, delivered one at a time or concurrently, the final state equals the event with the greatest `(timestamp, event_id)` | Yes |
+
+The route suites run with `npm run test:run` and are held to a coverage gate on the three routes (95% lines and statements, 85% branches and functions). CI runs the database suites against a local Supabase stack on every change to `sql.sql` or the webhooks (`.github/workflows/webhooks.yml`).
+
+To run them yourself against a disposable project or `supabase start`:
+
+```bash
+SUPABASE_TEST_URL=... SUPABASE_TEST_SERVICE_ROLE_KEY=... SUPABASE_TEST_ANON_KEY=... npm run test:integration
+```
+
+On PowerShell, set the variables with `$env:NAME="value"` first. If a property test fails it prints a seed; replay it with `FC_SEED=<seed> npx vitest run webhooks.convergence`.
 
 ## Deployment
 
@@ -607,6 +634,9 @@ Coverage focus:
    ```
 
    All three should return all-`ok` (or empty) rows.
+
+> [!NOTE]
+> **Existing database?** Do not re-run `sql.sql`. Apply the files in `sql-patches/` in numeric order instead, for example `0028_clerk_webhook_user_lock.sql`, which serializes Clerk webhook events per user.
 
 ### Stripe
 
@@ -677,6 +707,7 @@ To report a vulnerability, open a **private** security advisory on the [reposito
 - **Some tests need a live database.** Pricing, capacity and Stripe tests run against a real Supabase project, so they need a disposable one.
 - **AI actions are single-step.** Multi-step requests rely on slot-filling and follow-up turns rather than autonomous tool loops (a deliberate safety choice).
 - **Web Push is best-effort.** Delivery depends on the browser and platform, and failures are logged but not retried indefinitely.
+- **Push webhook is not idempotent.** A retried database webhook can send a duplicate push notification.
 
 ## Roadmap
 

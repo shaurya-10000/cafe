@@ -2607,6 +2607,11 @@ begin
     raise exception 'Unsupported Clerk webhook event: %', p_event_type;
   end if;
 
+  -- Serialize every event for one user. The FOR UPDATE below locks nothing while
+  -- the sync row does not exist yet, so two concurrent first events could both
+  -- "win" and the OLDER one could commit last. (Found by the convergence property test.)
+  perform pg_advisory_xact_lock(hashtextextended('clerk_user:' || p_user_id, 0));
+
   insert into public.webhook_events(id,provider,event_type)
   values(p_event_id,'clerk',p_event_type)
   on conflict(id) do nothing
@@ -3825,6 +3830,11 @@ begin
   if p_event_type not in('user.created','user.updated','user.deleted') then
     raise exception 'Unsupported Clerk webhook event: %', p_event_type;
   end if;
+
+  -- Serialize every event for one user. The FOR UPDATE below locks nothing while
+  -- the sync row does not exist yet, so two concurrent first events could both
+  -- "win" and the OLDER one could commit last. (Found by the convergence property test.)
+  perform pg_advisory_xact_lock(hashtextextended('clerk_user:' || p_user_id, 0));
 
   insert into public.webhook_events(id,provider,event_type)
   values(p_event_id,'clerk',p_event_type)

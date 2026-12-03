@@ -1,0 +1,126 @@
+name: Webhooks
+
+# Two gates for the Stripe / Clerk / push webhooks:
+#   1. coverage   : fast, no services. Fails if route coverage regresses.
+#   2. database   : starts a LOCAL Supabase stack, installs sql.sql, then runs the
+#                   database + property-based convergence suites against it.
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "sql.sql"
+      - "sql-patches/**"
+      - "src/app/api/webhooks/**"
+      - "src/test/webhooks/**"
+      - ".github/workflows/webhooks.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "sql.sql"
+      - "sql-patches/**"
+      - "src/app/api/webhooks/**"
+      - "src/test/webhooks/**"
+      - ".github/workflows/webhooks.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: webhooks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: Route tests + coverage gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Webhook route tests with coverage thresholds
+        run: >
+          npx vitest run src/app/api/webhooks
+          --coverage
+          --coverage.provider=v8
+          --coverage.reporter=text-summary
+          "--coverage.include=src/app/api/webhooks/**/route.ts"
+          --coverage.thresholds.lines=95
+          --coverage.thresholds.statements=95
+          --coverage.thresholds.functions=85
+          --coverage.thresholds.branches=85
+
+  database:
+    name: Database + convergence (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: |
+          supabase init --force < /dev/null || true
+          supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      - name: Load local credentials
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a
+          . "$RUNNER_TEMP/supabase.env"
+          set +a
+          SERVICE="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          ANON="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          test -n "$API_URL" && test -n "$DB_URL" && test -n "$SERVICE" && test -n "$ANON"
+          echo "::add-mask::$SERVICE"
+          echo "::add-mask::$ANON"
+          {
+            echo "SUPABASE_TEST_URL=$API_URL"
+            echo "SUPABASE_TEST_SERVICE_ROLE_KEY=$SERVICE"
+            echo "SUPABASE_TEST_ANON_KEY=$ANON"
+            echo "SUPABASE_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+
+      - name: Install schema (sql.sql, single transaction)
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -f sql.sql
+
+      - name: Readiness gate (assert_production_ready must be all ok)
+        run: |
+          FAILING=$(psql "$SUPABASE_DB_URL" -Atc "select count(*) from public.assert_production_ready() where not ok")
+          echo "failing readiness checks: $FAILING"
+          test "$FAILING" = "0"
+
+      - name: Database + convergence suites
+        env:
+          FC_RUNS: "150"
+        run: npx vitest run webhooks.db.integration webhooks.convergence
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          supabase status || true
+          docker ps -a || true
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup || true
