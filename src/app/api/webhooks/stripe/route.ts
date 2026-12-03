@@ -17,9 +17,7 @@ if (!supabaseServiceRoleKey) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY.
 const stripeSecret: string = STRIPE_SECRET_KEY;
 const stripeWebhookSecret: string = STRIPE_WEBHOOK_SECRET;
 
-const stripe = new Stripe(stripeSecret, {
-  apiVersion: "2024-12-18.acacia" as Stripe.LatestApiVersion,
-});
+const stripe = new Stripe(stripeSecret);
 
 const supabaseAdmin = createServiceRoleClient(supabaseUrl, supabaseServiceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -62,14 +60,25 @@ export async function POST(req: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("Stripe webhook signature verification failed:", message);
-    return NextResponse.json({ error: `Webhook Error: ${message}` }, { status: 400 });
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
   if (!HANDLED_EVENT_TYPES.has(event.type)) {
     return NextResponse.json({ received: true, eventId: event.id, status: "ignored", detail: "unhandled_event_type" });
   }
 
-  const { data, error } = await supabaseAdmin.rpc("process_stripe_event", { p_event: event });
+  let data: unknown;
+  let error: { message: string } | null;
+  try {
+    ({ data, error } = await supabaseAdmin.rpc("process_stripe_event", { p_event: event }));
+  } catch (err) {
+    console.error("process_stripe_event RPC threw:", {
+      eventId: event.id,
+      eventType: event.type,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
+  }
 
   if (error) {
     console.error("process_stripe_event RPC failed:", { eventId: event.id, eventType: event.type, error: error.message });

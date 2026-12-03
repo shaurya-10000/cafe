@@ -25,8 +25,17 @@ type ClerkWebhookEvent = Awaited<ReturnType<typeof verifyWebhook>>;
 type SupportedUserEvent = Extract<ClerkWebhookEvent, { type: "user.created" | "user.updated" | "user.deleted" }>;
 type SupportedProfileEvent = Extract<ClerkWebhookEvent, { type: "user.created" | "user.updated" }>;
 
-function resolveEventTimestamp(event: ClerkWebhookEvent, svixTimestampHeader: string | null): { date: Date; source: "event" | "svix-header" | "now" } {
-  const payloadTs = (event as unknown as { timestamp?: unknown }).timestamp;
+function resolveEventTimestamp(event: ClerkWebhookEvent, svixTimestampHeader: string | null, rawBody: string): { date: Date; source: "event" | "svix-header" | "now" } {
+  let payloadTs = (event as unknown as { timestamp?: unknown }).timestamp;
+  if (payloadTs === undefined) {
+    // Older @clerk/backend releases strip `timestamp` from the verified event.
+    // verifyWebhook has already authenticated this body, so reading it is safe.
+    try {
+      payloadTs = (JSON.parse(rawBody) as { timestamp?: unknown } | null)?.timestamp;
+    } catch {
+      /* fall through to the svix header */
+    }
+  }
   if (typeof payloadTs === "number" && Number.isFinite(payloadTs) && payloadTs > 0) {
     const date = new Date(payloadTs);
     if (!Number.isNaN(date.getTime())) return { date, source: "event" };
@@ -57,6 +66,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing webhook event ID" }, { status: 400 });
   }
 
+  // Some @clerk/backend versions drop `timestamp` from the verified event, so
+  // keep our own copy of the raw body (it is only trusted after verification).
+  const rawBody = await req.clone().text().catch(() => "");
+
   let event: ClerkWebhookEvent;
   try {
     event = await verifyWebhook(req, { signingSecret: clerkWebhookSigningSecret });
@@ -70,7 +83,7 @@ export async function POST(req: NextRequest) {
   }
 
   const supportedEvent = event as SupportedUserEvent;
-  const ts = resolveEventTimestamp(event, req.headers.get("svix-timestamp"));
+  const ts = resolveEventTimestamp(event, req.headers.get("svix-timestamp"), rawBody);
   if (ts.source !== "event") {
     console.warn("Clerk webhook payload had no usable timestamp; ordering falls back to:", { eventId: webhookId, source: ts.source });
   }

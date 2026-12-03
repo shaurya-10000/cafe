@@ -127,6 +127,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  if (body === null || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
   if (body.type !== "INSERT") {
     return NextResponse.json({ skipped: "not_insert" });
   }
@@ -146,6 +150,7 @@ export async function POST(request: NextRequest) {
 
   if (settingsError) {
     console.error("Push webhook: failed to load notification settings:", { userId: record.user_id, error: settingsError.message });
+    return NextResponse.json({ error: "Failed to load notification settings" }, { status: 500 });
   }
 
   if (settings?.muted) {
