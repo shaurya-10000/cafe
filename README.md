@@ -556,7 +556,6 @@ npm run typecheck && npm run lint && npm run test:run && npm run build
 ├── src/test/webhooks/                # Database + property-based convergence suites (opt-in)
 ├── docs/assets/                      # README screenshots, GIFs, video thumbnail
 ├── sql.sql                           # Single-file, idempotent schema + seed
-├── sql-patches/                      # Numbered migrations for databases already running sql.sql
 ├── .github/workflows/                # ci.yml (build, lint, test) and webhooks.yml (coverage gate + DB job)
 └── proxy.ts                          # Clerk middleware, security headers, CSP
 ```
@@ -634,9 +633,6 @@ On PowerShell, set the variables with `$env:NAME="value"` first. If a property t
    ```
 
    All three should return all-`ok` (or empty) rows.
-
-> [!NOTE]
-> **Existing database?** Do not re-run `sql.sql`. Apply the files in `sql-patches/` in numeric order instead, for example `0028_clerk_webhook_user_lock.sql`, which serializes Clerk webhook events per user.
 
 ### Stripe
 
