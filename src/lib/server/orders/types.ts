@@ -16,6 +16,7 @@ export interface ProcessCheckoutInput {
   phone: string;
   customerName: string;
   couponCode?: string;
+  tipAmount?: number;
 }
 
 /**

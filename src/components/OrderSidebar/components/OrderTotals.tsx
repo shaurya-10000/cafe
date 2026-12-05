@@ -4,6 +4,7 @@ interface OrderTotalsProps {
   subtotal: number;
   discountAmount: number;
   couponCode: string | undefined;
+  tipAmount?: number;
   total: number;
   formatPrice: (value: number) => string;
 }
@@ -12,6 +13,7 @@ export const OrderTotals = memo(function OrderTotals({
   subtotal,
   discountAmount,
   couponCode,
+  tipAmount = 0,
   total,
   formatPrice,
 }: OrderTotalsProps) {
@@ -35,6 +37,18 @@ export const OrderTotals = memo(function OrderTotals({
 
           <span className="text-sm font-bold text-emerald-500">
             -{formatPrice(discountAmount)}
+          </span>
+        </div>
+      )}
+
+      {tipAmount > 0 && (
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400">
+            Tip
+          </span>
+
+          <span className="text-sm font-bold text-zinc-500">
+            +{formatPrice(tipAmount)}
           </span>
         </div>
       )}

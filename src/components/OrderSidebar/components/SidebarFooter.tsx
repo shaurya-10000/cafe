@@ -9,6 +9,7 @@ interface SidebarFooterProps {
   subtotal: number;
   discountAmount: number;
   couponCode: string | undefined;
+  tipAmount?: number;
   total: number;
   canSubmit: boolean;
   isStoreOpen?: boolean;
@@ -22,6 +23,7 @@ export const SidebarFooter = memo(function SidebarFooter({
   subtotal,
   discountAmount,
   couponCode,
+  tipAmount = 0,
   total,
   canSubmit,
   isStoreOpen = true,
@@ -44,6 +46,7 @@ export const SidebarFooter = memo(function SidebarFooter({
         subtotal={subtotal}
         discountAmount={discountAmount}
         couponCode={couponCode}
+        tipAmount={tipAmount}
         total={total}
         formatPrice={formatPrice}
       />

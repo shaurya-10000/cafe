@@ -14,6 +14,7 @@ import { OptionsView } from "./components/OptionsView";
 import { SidebarFooter } from "./components/SidebarFooter";
 import { SidebarHeader } from "./components/SidebarHeader";
 import { SidebarScrollbarStyles } from "./components/SidebarScrollbarStyles";
+import type { TipPreset } from "./components/TipSelector";
 import { EMPTY_FAVORITE_IDS } from "./constants";
 import { useBusinessCurrency } from "./hooks/useBusinessCurrency";
 import { useCheckoutForm } from "./hooks/useCheckoutForm";
@@ -54,6 +55,8 @@ export default function OrderSidebar({
   const currency = useBusinessCurrency(isOpen);
   const supabase = useSupabaseClient();
   const [isStoreOpen, setIsStoreOpen] = useState(true);
+  const [tipPreset, setTipPreset] = useState<TipPreset>("none");
+  const [customTip, setCustomTip] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -93,6 +96,18 @@ export default function OrderSidebar({
 
   const subtotal = useMemo(() => calculateSubtotal(items), [items]);
 
+  const tipAmount = useMemo(() => {
+    if (items.length === 0 || tipPreset === "none") return 0;
+    if (tipPreset === "custom") {
+      const parsed = Number.parseFloat(customTip);
+      return Number.isFinite(parsed) && parsed > 0
+        ? Math.round(parsed * 100) / 100
+        : 0;
+    }
+    const pct = Number(tipPreset) / 100;
+    return Math.round(subtotal * pct * 100) / 100;
+  }, [customTip, items.length, subtotal, tipPreset]);
+
   /* ---- State ------------------------------------------------------------- */
 
   const form = useCheckoutForm(user?.fullName || user?.username || null);
@@ -103,6 +118,7 @@ export default function OrderSidebar({
     items,
     values: form.values,
     couponCode: coupon.appliedCoupon?.code,
+    tipAmount,
   });
 
   /* ---- Window events from the Cafe assistant --------------------------- */
@@ -122,8 +138,6 @@ export default function OrderSidebar({
     (code: string) => {
       showCart();
 
-      // Wait one frame so the cart view is mounted before the CouponInput
-      // listener is live.
       requestAnimationFrame(() => {
         dispatchCouponInputApply(code);
       });
@@ -219,6 +233,12 @@ export default function OrderSidebar({
                     key="options"
                     values={form.values}
                     setField={form.setField}
+                    subtotal={subtotal}
+                    tipPreset={tipPreset}
+                    customTip={customTip}
+                    onTipPresetChange={setTipPreset}
+                    onCustomTipChange={setCustomTip}
+                    formatPrice={formatPrice}
                   />
                 )}
               </AnimatePresence>
@@ -229,7 +249,8 @@ export default function OrderSidebar({
               subtotal={subtotal}
               discountAmount={coupon.discountAmount}
               couponCode={coupon.appliedCoupon?.code}
-              total={coupon.displayTotal}
+              tipAmount={tipAmount}
+              total={coupon.displayTotal + tipAmount}
               canSubmit={items.length > 0}
               isStoreOpen={isStoreOpen}
               loading={checkout.loading}

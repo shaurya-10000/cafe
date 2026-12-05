@@ -7,6 +7,8 @@ export interface CreatedOrder {
   id: string;
   /** Computed by the DB from the coupon; 0 when none applies. */
   discount_amount: number;
+  /** Validated by the DB trigger; 0 when no tip is added. */
+  tip_amount: number;
 }
 
 export type InsertOrderResult =
@@ -20,6 +22,13 @@ interface InsertOrderArgs {
   couponId: string | null;
 }
 
+function normalizeTipAmount(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+  return Math.round(value * 100) / 100;
+}
+
 /**
  * Inserts the order. Totals are written as 0 on purpose: the database
  * triggers compute subtotal, discount and total from the catalog and the
@@ -31,6 +40,8 @@ export async function insertOrder({
   lines,
   couponId,
 }: InsertOrderArgs): Promise<InsertOrderResult> {
+  const tipAmount = normalizeTipAmount(input.tipAmount);
+
   const { data: order, error: orderError } = await supabaseAdmin
     .from("orders")
     .insert([
@@ -44,6 +55,7 @@ export async function insertOrder({
         coupon_id: couponId,
         subtotal_amount: 0,
         discount_amount: 0,
+        tip_amount: tipAmount,
         total_amount: 0,
         total_price: 0,
         status: "incoming",
@@ -59,13 +71,17 @@ export async function insertOrder({
     .single();
 
   if (orderError || !order) {
-    // 23514 = check_violation, which `validate_order_integrity` raises when
-    // the coupon becomes invalid mid-flight (expired, fully redeemed, or at
-    // its per-user limit between cart and checkout).
     if (orderError?.code === "23514" && couponId) {
       return {
         ok: false,
         error: "Your coupon is no longer valid. Please remove it and try again.",
+      };
+    }
+
+    if (orderError?.message?.toLowerCase().includes("tip exceeds")) {
+      return {
+        ok: false,
+        error: "Tip exceeds the maximum allowed percentage for this order.",
       };
     }
 
@@ -83,6 +99,7 @@ export async function insertOrder({
     order: {
       id: String(order.id),
       discount_amount: Number(order.discount_amount) || 0,
+      tip_amount: Number(order.tip_amount) || 0,
     },
   };
 }

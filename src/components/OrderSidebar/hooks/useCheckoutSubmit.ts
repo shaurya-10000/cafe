@@ -16,6 +16,7 @@ interface UseCheckoutSubmitOptions {
   items: readonly CartItem[];
   values: CheckoutFormValues;
   couponCode: string | undefined;
+  tipAmount?: number;
 }
 
 export interface UseCheckoutSubmitResult {
@@ -27,6 +28,7 @@ export function useCheckoutSubmit({
   items,
   values,
   couponCode,
+  tipAmount = 0,
 }: UseCheckoutSubmitOptions): UseCheckoutSubmitResult {
   const isMounted = useIsMounted();
   const supabase = useSupabaseClient();
@@ -72,6 +74,7 @@ export function useCheckoutSubmit({
         phone: values.phone,
         customerName: values.customerName,
         couponCode,
+        tipAmount,
       });
 
       if (!isMounted()) return;
@@ -87,7 +90,7 @@ export function useCheckoutSubmit({
 
       if (isMounted()) setLoading(false);
     }
-  }, [couponCode, isMounted, items, supabase, values]);
+  }, [couponCode, isMounted, items, supabase, tipAmount, values]);
 
   return { loading, submit };
 }

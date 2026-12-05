@@ -99,7 +99,7 @@
 | Area | What it does |
 | :--- | :--- |
 | **Storefront** | Menu grid with filters, favorites, live catalog, sold-out states, product modal with reviews, newsletter signup, customizable announcement & closed banners, multi-language translation |
-| **Cart and checkout** | Server-priced totals, coupons, Stripe-hosted payment, in-person payment option |
+| **Cart and checkout** | Server-priced totals, coupons, tipping (0%/10%/15%/20%/custom), Stripe-hosted payment, in-person payment option |
 | **Bookings** | Location-aware slot prefill, optional service and table selection, capacity-enforced inserts, opening-hours and closure awareness, cancellation |
 | **Customer dashboard** | Orders, one-click reorder, pending order cancel, receipts, bookings, favorites, coupons, ratings |
 | **Admin dashboard** | Orders, kitchen, reservations, inventory, branches, analytics, coupons, rewards, audit & ops, announcement banner, global language/currency & open/closed switches |

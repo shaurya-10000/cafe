@@ -12,15 +12,28 @@ import type {
 import { CustomerFields } from "./CustomerFields";
 import { OrderTypeSelector } from "./OrderTypeSelector";
 import { PaymentMethodSelector } from "./PaymentMethodSelector";
+import { TipSelector, type TipPreset } from "./TipSelector";
 
 interface OptionsViewProps {
   values: CheckoutFormValues;
   setField: SetCheckoutField;
+  subtotal: number;
+  tipPreset: TipPreset;
+  customTip: string;
+  onTipPresetChange: (preset: TipPreset) => void;
+  onCustomTipChange: (value: string) => void;
+  formatPrice: (value: number) => string;
 }
 
 export const OptionsView = memo(function OptionsView({
   values,
   setField,
+  subtotal,
+  tipPreset,
+  customTip,
+  onTipPresetChange,
+  onCustomTipChange,
+  formatPrice,
 }: OptionsViewProps) {
   const reducedMotion = useReducedMotion() ?? false;
 
@@ -46,6 +59,15 @@ export const OptionsView = memo(function OptionsView({
       />
 
       <CustomerFields values={values} setField={setField} />
+
+      <TipSelector
+        subtotal={subtotal}
+        preset={tipPreset}
+        customTip={customTip}
+        onPresetChange={onTipPresetChange}
+        onCustomTipChange={onCustomTipChange}
+        formatPrice={formatPrice}
+      />
 
       <PaymentMethodSelector
         value={values.paymentMethod}

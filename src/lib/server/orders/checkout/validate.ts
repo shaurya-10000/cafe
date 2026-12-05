@@ -13,5 +13,11 @@ export function validateCheckoutInput(data: ProcessCheckoutInput): string | null
     return "Your cart is empty.";
   }
 
+  if (data.tipAmount !== undefined) {
+    if (typeof data.tipAmount !== "number" || !Number.isFinite(data.tipAmount) || data.tipAmount < 0) {
+      return "Tip amount cannot be negative.";
+    }
+  }
+
   return null;
 }

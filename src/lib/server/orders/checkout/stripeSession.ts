@@ -14,8 +14,8 @@ interface StripeSessionArgs {
 
 /**
  * Creates the hosted Stripe Checkout session for an online order and returns
- * its URL. The order's discount (computed by the DB) is mirrored as a
- * one-time Stripe coupon so the customer is charged the same total.
+ * its URL. The order's discount and tip (validated by the DB) are mirrored
+ * so the customer is charged the exact order total.
  */
 export async function createStripeCheckoutUrl({
   order,
@@ -38,16 +38,29 @@ export async function createStripeCheckoutUrl({
     stripeCouponId = stripeCoupon.id;
   }
 
-  const session = await stripe.checkout.sessions.create({
-    payment_method_types: ["card"],
-    line_items: lines.map((line) => ({
+  const lineItems = lines.map((line) => ({
+    price_data: {
+      currency,
+      product_data: { name: line.name },
+      unit_amount: line.unitAmountMinor,
+    },
+    quantity: line.quantity,
+  }));
+
+  if (order.tip_amount > 0) {
+    lineItems.push({
       price_data: {
         currency,
-        product_data: { name: line.name },
-        unit_amount: line.unitAmountMinor,
+        product_data: { name: "Tip" },
+        unit_amount: toMinorUnits(order.tip_amount),
       },
-      quantity: line.quantity,
-    })),
+      quantity: 1,
+    });
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    payment_method_types: ["card"],
+    line_items: lineItems,
     ...(stripeCouponId ? { discounts: [{ coupon: stripeCouponId }] } : {}),
     mode: "payment",
     success_url: `${SITE_URL}/success?id=${order.id}`,

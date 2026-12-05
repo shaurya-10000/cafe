@@ -48,6 +48,7 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
     is_paid?: boolean;
     subtotal_amount?: number | string | null;
     discount_amount?: number | string | null;
+    tip_amount?: number | string | null;
   };
 
   const canCancel =
@@ -358,6 +359,14 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
                   <span className="text-gray-500">Placed</span>
                   <span className="font-mono text-xs font-bold text-cafe-fg">
                     {new Date(meta.created_at).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              {Number(meta.tip_amount ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Tip</span>
+                  <span className="font-mono font-bold text-cafe-fg">
+                    +{formatMoney(meta.tip_amount ?? 0, currency)}
                   </span>
                 </div>
               )}
