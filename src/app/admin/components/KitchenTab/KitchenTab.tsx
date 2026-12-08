@@ -207,6 +207,17 @@ export function KitchenTab({ orders, currency = "USD" }: KitchenTabProps) {
                     </span>
                   </div>
 
+                  {order.kitchen_note && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                      <span className="font-black uppercase tracking-wider text-amber-500">
+                        Note:{" "}
+                      </span>
+                      <span className="font-medium text-cafe-fg">
+                        {order.kitchen_note}
+                      </span>
+                    </div>
+                  )}
+
                   <ul className="space-y-2">
                     {(order.items ?? []).map((line, idx) => (
                       <li
@@ -294,6 +305,9 @@ export function KitchenTab({ orders, currency = "USD" }: KitchenTabProps) {
               <p className="uppercase">
                 Type: {ticketOrder.order_type || "pickup"}
               </p>
+              {ticketOrder.kitchen_note && (
+                <p className="font-bold">Note: {ticketOrder.kitchen_note}</p>
+              )}
               {ticketOrder.created_at && (
                 <p>Time: {new Date(ticketOrder.created_at).toLocaleString()}</p>
               )}

@@ -41,6 +41,7 @@ export async function insertOrder({
   couponId,
 }: InsertOrderArgs): Promise<InsertOrderResult> {
   const tipAmount = normalizeTipAmount(input.tipAmount);
+  const kitchenNote = input.kitchenNote?.trim().slice(0, 300) || null;
 
   const { data: order, error: orderError } = await supabaseAdmin
     .from("orders")
@@ -56,6 +57,7 @@ export async function insertOrder({
         subtotal_amount: 0,
         discount_amount: 0,
         tip_amount: tipAmount,
+        kitchen_note: kitchenNote,
         total_amount: 0,
         total_price: 0,
         status: "incoming",

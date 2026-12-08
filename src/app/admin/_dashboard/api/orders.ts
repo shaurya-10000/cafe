@@ -3,7 +3,7 @@ import { normalizeOrder } from "../lib/normalize";
 import type { OrderRow, SupabaseClientLike } from "../types";
 
 const ORDER_COLUMNS =
-  "id, created_at, status, total_amount, total_price, is_paid, order_type, payment_method, customer_name, user_id, items";
+  "id, created_at, status, total_amount, total_price, is_paid, order_type, payment_method, customer_name, user_id, kitchen_note, items";
 
 /** Newest first. Returns `null` on failure so callers keep their current data. */
 export async function fetchOrders(

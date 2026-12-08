@@ -32,6 +32,7 @@ export interface CheckoutFormValues {
   customerName: string;
   phone: string;
   address: string;
+  kitchenNote: string;
   orderType: OrderType;
   paymentMethod: PaymentMethod;
 }
@@ -46,6 +47,7 @@ export interface CheckoutPrefillDetail {
   name?: string;
   phone?: string;
   address?: string;
+  kitchenNote?: string;
   orderType?: OrderType;
   paymentMethod?: PaymentMethod;
 }

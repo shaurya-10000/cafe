@@ -49,6 +49,7 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
     subtotal_amount?: number | string | null;
     discount_amount?: number | string | null;
     tip_amount?: number | string | null;
+    kitchen_note?: string | null;
   };
 
   const canCancel =
@@ -359,6 +360,14 @@ export function OrderTotal({ order, currency, onRate }: OrderTotalProps) {
                   <span className="text-gray-500">Placed</span>
                   <span className="font-mono text-xs font-bold text-cafe-fg">
                     {new Date(meta.created_at).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              {meta.kitchen_note && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-gray-500">Note</span>
+                  <span className="text-right font-medium text-cafe-fg">
+                    {meta.kitchen_note}
                   </span>
                 </div>
               )}

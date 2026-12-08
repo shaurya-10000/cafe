@@ -44,6 +44,7 @@ export interface OrderRow {
   total_amount: number | null;
   total_price?: number | null;
   customer_name?: string | null;
+  kitchen_note?: string | null;
   items?: OrderItemLine[] | null;
 }
 

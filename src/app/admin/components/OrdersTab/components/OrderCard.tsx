@@ -60,6 +60,15 @@ export const OrderCard = memo(function OrderCard({
         </div>
       </div>
 
+      {order.kitchen_note && (
+        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <span className="font-black uppercase tracking-widest text-amber-400">
+            Note:{" "}
+          </span>
+          <span className="font-medium text-cafe-fg">{order.kitchen_note}</span>
+        </div>
+      )}
+
       {hasItems && order.items && (
         <OrderItems
           orderId={order.id}

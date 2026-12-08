@@ -9,6 +9,7 @@ import { CARD, FIELD, LABEL, PRIMARY_BUTTON } from "../../shared/styles";
 import { formatUsPhone, maskPhone, validateUsPhone } from "../lib/phone";
 
 const MAX_ADDRESS_LENGTH = 500;
+const MAX_NOTE_LENGTH = 300;
 
 interface SavedDetailsFormProps {
   readonly preferences: UserPreferences | null;
@@ -21,32 +22,39 @@ export function SavedDetailsForm({
   loading,
   save,
 }: SavedDetailsFormProps) {
-  // null means "untouched": the saved value is shown instead.
   const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
   const [addressDraft, setAddressDraft] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [editingPhone, setEditingPhone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const savedPhone = preferences?.phone ?? "";
   const savedAddress = preferences?.address ?? "";
+  const savedNote = preferences?.kitchen_note ?? "";
 
-  // A saved number is only ever shown masked; changing it means retyping it.
   const showMasked = savedPhone !== "" && !editingPhone;
   const phoneInput = phoneDraft ?? "";
   const nextPhone = showMasked ? savedPhone : phoneInput;
   const address = addressDraft ?? savedAddress;
+  const kitchenNote = noteDraft ?? savedNote;
 
   const phoneError = showMasked ? null : validateUsPhone(phoneInput);
   const addressError =
     address.trim().length > MAX_ADDRESS_LENGTH
       ? `Keep the address under ${MAX_ADDRESS_LENGTH} characters.`
       : null;
+  const noteError =
+    kitchenNote.trim().length > MAX_NOTE_LENGTH
+      ? `Keep the note under ${MAX_NOTE_LENGTH} characters.`
+      : null;
 
   const isDirty =
-    nextPhone !== savedPhone || address.trim() !== savedAddress;
+    nextPhone !== savedPhone ||
+    address.trim() !== savedAddress ||
+    kitchenNote.trim() !== savedNote;
   const canSave =
-    isDirty && !phoneError && !addressError && !saving && !loading;
+    isDirty && !phoneError && !addressError && !noteError && !saving && !loading;
 
   const startEditingPhone = () => {
     setEditingPhone(true);
@@ -69,6 +77,7 @@ export function SavedDetailsForm({
     const message = await save({
       phone: nextPhone || null,
       address: address.trim() || null,
+      kitchen_note: kitchenNote.trim() || null,
     });
 
     setSaving(false);
@@ -80,6 +89,7 @@ export function SavedDetailsForm({
 
     setPhoneDraft(null);
     setAddressDraft(null);
+    setNoteDraft(null);
     setEditingPhone(false);
     setFeedback({
       kind: "success",
@@ -183,6 +193,31 @@ export function SavedDetailsForm({
         {addressError && (
           <p role="alert" className="text-xs font-bold text-red-500">
             {addressError}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <label htmlFor="saved-kitchen-note" className={LABEL}>
+          Default kitchen &amp; delivery note (optional)
+        </label>
+        <textarea
+          id="saved-kitchen-note"
+          rows={2}
+          maxLength={MAX_NOTE_LENGTH}
+          placeholder="Allergies, oat milk, extra hot, gate code, leave at door..."
+          value={kitchenNote}
+          disabled={loading}
+          aria-invalid={noteError !== null}
+          onChange={(event) => {
+            setNoteDraft(event.target.value);
+            setFeedback(null);
+          }}
+          className={`${FIELD} resize-none leading-relaxed`}
+        />
+        {noteError && (
+          <p role="alert" className="text-xs font-bold text-red-500">
+            {noteError}
           </p>
         )}
       </div>

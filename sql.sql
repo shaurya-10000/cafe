@@ -607,6 +607,7 @@ create table if not exists public.orders (
   tax_amount numeric(12,2) not null default 0 check(tax_amount >= 0),
   delivery_fee_amount numeric(12,2) not null default 0 check(delivery_fee_amount >= 0),
   tip_amount numeric(12,2) not null default 0 check(tip_amount >= 0),
+  kitchen_note text check (kitchen_note is null or char_length(kitchen_note) <= 300),
   -- Declared here (not only in 0019) so triggers that list it in an
   -- UPDATE OF column list can be created on a fresh install. Made NOT NULL
   -- in 0019 after the backfill.
@@ -633,6 +634,8 @@ alter table public.orders add column if not exists delivery_fee_amount numeric(1
   check(delivery_fee_amount >= 0);
 alter table public.orders add column if not exists tip_amount numeric(12,2) not null default 0
   check(tip_amount >= 0);
+alter table public.orders add column if not exists kitchen_note text
+  check(kitchen_note is null or char_length(kitchen_note) <= 300);
 alter table public.orders add column if not exists stock_restored boolean not null default false;
 alter table public.orders add column if not exists refund_required boolean not null default false;
 alter table public.orders add column if not exists refund_flagged_at timestamptz;

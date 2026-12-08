@@ -84,6 +84,10 @@ export function normalizeOrder(row: unknown): OrderRow | null {
         ? r.customer_name.trim()
         : null,
     user_id: typeof r.user_id === "string" ? r.user_id : null,
+    kitchen_note:
+      typeof r.kitchen_note === "string" && r.kitchen_note.trim() !== ""
+        ? r.kitchen_note.trim()
+        : null,
     items,
   };
 }

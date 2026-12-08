@@ -11,6 +11,7 @@ export interface UserPreferences {
   readonly address: string | null;
   readonly default_order_type: PreferredOrderType | null;
   readonly default_payment_method: PreferredPaymentMethod | null;
+  readonly kitchen_note: string | null;
 }
 
 const EMPTY_PREFERENCES: UserPreferences = {
@@ -18,9 +19,10 @@ const EMPTY_PREFERENCES: UserPreferences = {
   address: null,
   default_order_type: null,
   default_payment_method: null,
+  kitchen_note: null,
 };
 
-const COLUMNS = "phone,address,default_order_type,default_payment_method";
+const COLUMNS = "phone,address,default_order_type,default_payment_method,kitchen_note";
 
 const ORDER_TYPES: readonly PreferredOrderType[] = ["pickup", "delivery"];
 const PAYMENT_METHODS: readonly PreferredPaymentMethod[] = [
@@ -43,6 +45,7 @@ function normalizeRow(row: Record<string, unknown> | null): UserPreferences {
     address: text(row.address),
     default_order_type: pick(row.default_order_type, ORDER_TYPES),
     default_payment_method: pick(row.default_payment_method, PAYMENT_METHODS),
+    kitchen_note: text(row.kitchen_note),
   };
 }
 

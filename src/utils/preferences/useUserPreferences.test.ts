@@ -22,6 +22,7 @@ const EMPTY = {
   address: null,
   default_order_type: null,
   default_payment_method: null,
+  kitchen_note: null,
 };
 
 const FULL_ROW = {
@@ -29,6 +30,7 @@ const FULL_ROW = {
   address: "12 Park Street",
   default_order_type: "delivery",
   default_payment_method: "online",
+  kitchen_note: null,
 };
 
 function deferred<T>() {
@@ -105,7 +107,7 @@ describe("useUserPreferences - loading", () => {
 
     expect(mocks.from).toHaveBeenCalledWith("user_preferences");
     expect(mocks.select).toHaveBeenCalledWith(
-      "phone,address,default_order_type,default_payment_method",
+      "phone,address,default_order_type,default_payment_method,kitchen_note",
     );
     expect(mocks.eq).toHaveBeenCalledWith("user_id", "user-42");
     expect(mocks.maybeSingle).toHaveBeenCalledTimes(1);
@@ -133,6 +135,7 @@ describe("useUserPreferences - loading", () => {
       address: "12 Park Street",
       default_order_type: "pickup",
       default_payment_method: "in_person",
+      kitchen_note: null,
     });
   });
 
@@ -421,6 +424,7 @@ describe("useUserPreferences - save", () => {
       ...FULL_ROW,
       phone: "111",
       default_payment_method: "in_person",
+      kitchen_note: null,
     });
   });
 

@@ -75,6 +75,7 @@ export function useCheckoutSubmit({
         customerName: values.customerName,
         couponCode,
         tipAmount,
+        kitchenNote: values.kitchenNote.trim() || undefined,
       });
 
       if (!isMounted()) return;

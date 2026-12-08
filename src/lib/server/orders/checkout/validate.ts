@@ -19,5 +19,9 @@ export function validateCheckoutInput(data: ProcessCheckoutInput): string | null
     }
   }
 
+  if (data.kitchenNote && data.kitchenNote.trim().length > 300) {
+    return "Kitchen or delivery note must be 300 characters or fewer.";
+  }
+
   return null;
 }

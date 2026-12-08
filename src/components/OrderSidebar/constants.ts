@@ -19,6 +19,7 @@ export const INITIAL_FORM_VALUES: CheckoutFormValues = {
   customerName: "",
   phone: "",
   address: "",
+  kitchenNote: "",
   orderType: "delivery",
   paymentMethod: "online",
 };

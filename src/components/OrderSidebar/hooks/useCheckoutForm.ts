@@ -58,6 +58,7 @@ export function useCheckoutForm(
       ...prev,
       phone: prev.phone || preferences.phone || "",
       address: prev.address || preferences.address || "",
+      kitchenNote: prev.kitchenNote || preferences.kitchen_note || "",
       orderType:
         preferences.default_order_type &&
         prev.orderType === INITIAL_FORM_VALUES.orderType
@@ -84,6 +85,7 @@ export function useCheckoutForm(
       if (typeof detail.name === "string") next.customerName = detail.name;
       if (typeof detail.phone === "string") next.phone = detail.phone;
       if (typeof detail.address === "string") next.address = detail.address;
+      if (typeof detail.kitchenNote === "string") next.kitchenNote = detail.kitchenNote;
 
       if (detail.orderType === "delivery" || detail.orderType === "pickup") {
         next.orderType = detail.orderType;

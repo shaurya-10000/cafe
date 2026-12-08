@@ -57,6 +57,26 @@ export const CustomerFields = memo(function CustomerFields({
         />
       </div>
 
+      <div className="space-y-2">
+        <label htmlFor="order-kitchen-note" className={FIELD_LABEL}>
+          Kitchen / Delivery Note (Optional)
+        </label>
+
+        <textarea
+          id="order-kitchen-note"
+          placeholder="ALLERGIES, EXTRA HOT, GATE CODE, LEAVE AT DOOR..."
+          value={values.kitchenNote}
+          maxLength={300}
+          onChange={(event) => setField("kitchenNote", event.target.value)}
+          rows={2}
+          className={cx(
+            FIELD_BASE,
+            "resize-none leading-relaxed",
+            FOCUS_RING,
+          )}
+        />
+      </div>
+
       {values.orderType === "delivery" && (
         <div className="space-y-2">
           <label htmlFor="order-address" className={FIELD_LABEL}>
